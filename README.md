@@ -6,8 +6,6 @@
 
 A **real-time network traffic analyzer** with security threat detection, live dashboard, and WebSocket updates.
 
-> 🔐 Monitor your network traffic, detect security threats, and visualize data in real-time!
-
 ---
 
 ## 📋 Table of Contents
@@ -30,12 +28,6 @@ A **real-time network traffic analyzer** with security threat detection, live da
 ## 🎯 About The Project
 
 This project is a **Network Traffic Analyzer** built with Python that captures live network packets, analyzes protocols, detects security threats, and displays everything on a beautiful real-time dashboard.
-
-### Why I Built This
-- To understand how network traffic works
-- To learn about cybersecurity and threat detection
-- To create a tool that can help monitor network security
-- To practice Python, Flask, and WebSocket development
 
 ---
 
@@ -65,40 +57,85 @@ This project is a **Network Traffic Analyzer** built with Python that captures l
 - Security alerts monitoring
 - Analytics and top talkers
 
-### 🎯 Additional Features
-- CSV logging for data persistence
-- Thread-safe data handling
-- Responsive web design
-- Filter by IP, Protocol, Service
-
 ---
 
 ## 🛠️ Technologies Used
 
-### Backend
 | Technology | Purpose |
 |------------|---------|
 | **Python 3.7+** | Core programming language |
 | **Flask** | Web framework for serving pages |
 | **Socket.IO** | Real-time WebSocket communication |
 | **Scapy** | Packet capture and manipulation |
-| **Threading** | Concurrent packet capture & web serving |
-
-### Frontend
-| Technology | Purpose |
-|------------|---------|
-| **HTML5** | Page structure |
-| **CSS3** | Styling and dark theme |
-| **JavaScript** | Interactive features |
 | **Chart.js** | Charts and visualizations |
-| **Socket.IO Client** | Real-time updates |
-
-### Tools
-| Tool | Purpose |
-|------|---------|
-| **Git** | Version control |
-| **GitHub** | Code hosting |
-| **VS Code** | Development environment |
+| **HTML/CSS/JS** | Frontend interface |
 
 ---
 
+## 📁 Project Structure
+network_traffic_analyzer/
+│
+├── run.py # Main entry point
+├── app.py # Flask web server
+├── packet_sniffer.py # Packet capture engine
+├── shared.py # Shared memory
+├── requirements.txt # Dependencies
+├── README.md # Documentation
+│
+├── templates/ # Web pages
+│ ├── dashboard.html
+│ ├── packets.html
+│ ├── alerts.html
+│ └── analytics.html
+│
+└── screenshots/ # Screenshots
+├── dashboard.png
+├── alerts.png
+└── packets.png
+
+
+---
+
+# ============================================
+# STEP 1: INSTALL PYTHON (if not installed)
+# ============================================
+# Download Python from: https://www.python.org/downloads/
+# During installation, CHECK ✅ "Add Python to PATH"
+
+# ============================================
+# STEP 2: OPEN COMMAND PROMPT AS ADMINISTRATOR
+# ============================================
+# Press Windows Key, type "cmd", right-click, select "Run as Administrator"
+
+# ============================================
+# STEP 3: DOWNLOAD THE PROJECT
+# ============================================
+git clone https://github.com/YOUR_USERNAME/network-traffic-analyzer.git
+cd network-traffic-analyzer
+
+# ============================================
+# STEP 4: INSTALL PYTHON DEPENDENCIES
+# ============================================
+pip install -r requirements.txt
+
+# If pip not found, use this:
+python -m pip install -r requirements.txt
+
+# ============================================
+# STEP 5: INSTALL NPCAP (REQUIRED FOR PACKET CAPTURE)
+# ============================================
+# Download from: https://npcap.com/
+# Run installer
+# CHECK ✅ "Install in WinPcap API-compatible Mode"
+# Click Install
+# RESTART YOUR COMPUTER
+
+# ============================================
+# STEP 6: RUN THE APPLICATION
+# ============================================
+python run.py
+
+# ============================================
+# STEP 7: OPEN DASHBOARD IN BROWSER
+# ============================================
+# Open browser and go to: http://localhost:5000

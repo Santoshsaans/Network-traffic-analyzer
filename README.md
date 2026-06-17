@@ -102,4 +102,3 @@ This project is a **Network Traffic Analyzer** built with Python that captures l
 
 ---
 
-## 📁 Project Structure

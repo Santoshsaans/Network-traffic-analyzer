@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Network Traffic Dashboard - Phase 5</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Chart.js for visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Socket.IO for real-time updates -->
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, #0d1117, #161b22);
+            padding: 15px 30px;
+            border-bottom: 1px solid #2d3748;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .navbar-brand {
+            font-size: 24px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        
+        .navbar-brand span {
+            color: #ff6b6b;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .nav-links a {
+            color: #8b949e;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        
+        .nav-links a:hover {
+            background: #1c2128;
+            color: #58a6ff;
+        }
+        
+        .nav-links a.active {
+            background: #1f6feb;
+            color: white;
+        }
+        
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #238636;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #161b22, #0d1117);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .stat-number {
+            font-size: 28px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        
+        .stat-number.tcp { color: #58a6ff; }
+        .stat-number.udp { color: #7ee787; }
+        .stat-number.icmp { color: #ffa657; }
+        .stat-number.dns { color: #f0883e; }
+        .stat-number.http { color: #3fb950; }
+        .stat-number.https { color: #8b5cf6; }
+        .stat-number.syn { color: #ff4444; }
+        .stat-number.alert { color: #ff6b6b; }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #8b949e;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .chart-container {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+        }
+        
+        .chart-container h3 {
+            color: #8b949e;
+            font-size: 14px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 250px;
+        }
+        
+        /* Alerts Bar */
+        .alerts-bar {
+            background: linear-gradient(135deg, #2d1b1b, #1a0f0f);
+            border-left: 4px solid #ff4444;
+            padding: 15px 20px;
+            margin-bottom: 25px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .alerts-bar .alert-icon {
+            font-size: 24px;
+        }
+        
+        .alerts-bar .alert-list {
+            flex: 1;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .alert-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .alert-badge.critical { background: #ff4444; color: white; }
+        .alert-badge.high { background: #ff8800; color: white; }
+        .alert-badge.medium { background: #ffcc00; color: #0d1117; }
+        .alert-badge.low { background: #238636; color: white; }
+        
+        .alert-message {
+            color: #ff6b6b;
+            font-size: 13px;
+        }
+        
+        /* Table */
+        .table-container {
+            background: #161b22;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+            overflow: hidden;
+        }
+        
+        .table-header {
+            padding: 15px 20px;
+            background: #0d1117;
+            border-bottom: 1px solid #2d3748;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .table-header h3 {
+            color: #8b949e;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .table-scroll {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        th {
+            background: #0d1117;
+            padding: 10px 15px;
+            text-align: left;
+            color: #8b949e;
+            border-bottom: 2px solid #2d3748;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        
+        td {
+            padding: 10px 15px;
+            border-bottom: 1px solid #1c2128;
+        }
+        
+        tr:hover {
+            background: #1c2128;
+        }
+        
+        .flag-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        
+        .flag-badge.critical { background: #ff4444; color: white; }
+        .flag-badge.high { background: #ff8800; color: white; }
+        .flag-badge.medium { background: #ffcc00; color: #0d1117; }
+        .flag-badge.normal { background: #238636; color: white; }
+        .flag-badge.web { background: #1f6feb; color: white; }
+        .flag-badge.encrypted { background: #8b5cf6; color: white; }
+        .flag-badge.dns { background: #f0883e; color: white; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #8b949e;
+        }
+        
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .navbar {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .nav-links {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+        
+        /* Scrollbar styling */
+        .table-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .table-scroll::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        
+        .table-scroll::-webkit-scrollbar-thumb {
+            background: #2d3748;
+            border-radius: 4px;
+        }
+        
+        .table-scroll::-webkit-scrollbar-thumb:hover {
+            background: #3d4a5a;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            🔍 Network <span>Analyzer</span>
+        </div>
+        <div class="nav-links">
+            <a href="/" class="active">Dashboard</a>
+            <a href="/packets">Packets</a>
+            <a href="/alerts">Alerts</a>
+            <a href="/analytics">Analytics</a>
+        </div>
+        <div class="status-indicator">
+            <span style="color: #8b949e; font-size: 12px;">Live</span>
+            <div class="status-dot"></div>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <!-- Statistics -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-number" id="totalPackets">{{ stats.total }}</div>
+                <div class="stat-label">Total Packets</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number tcp" id="tcpCount">{{ stats.tcp }}</div>
+                <div class="stat-label">TCP</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number udp" id="udpCount">{{ stats.udp }}</div>
+                <div class="stat-label">UDP</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number icmp" id="icmpCount">{{ stats.icmp }}</div>
+                <div class="stat-label">ICMP</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number dns" id="dnsCount">{{ stats.dns }}</div>
+                <div class="stat-label">DNS</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number http" id="httpCount">{{ stats.http }}</div>
+                <div class="stat-label">HTTP</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number https" id="httpsCount">{{ stats.https }}</div>
+                <div class="stat-label">HTTPS</div>
+            </div>
+            <div class="stat-card" style="border-color: #ff4444;">
+                <div class="stat-number syn" id="synCount">{{ stats.syn }}</div>
+                <div class="stat-label">SYN Packets</div>
+            </div>
+        </div>
+        
+        <!-- Alerts -->
+        <div class="alerts-bar" id="alertsBar">
+            <div class="alert-icon">🚨</div>
+            <div class="alert-list" id="alertList">
+                {% if alerts %}
+                    {% for alert in alerts[:3] %}
+                    <span class="alert-badge {{ alert.severity|lower }}">{{ alert.severity }}</span>
+                    <span class="alert-message">{{ alert.message }}</span>
+                    {% endfor %}
+                {% else %}
+                    <span style="color: #238636;">✅ No active alerts</span>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3>📊 Packet Rate (per second)</h3>
+                <div class="chart-wrapper">
+                    <canvas id="packetRateChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <h3>🔄 Protocol Distribution</h3>
+                <div class="chart-wrapper">
+                    <canvas id="protocolChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Live Packet Table -->
+        <div class="table-container">
+            <div class="table-header">
+                <h3>📋 Live Packet Stream</h3>
+                <span style="color: #8b949e; font-size: 12px;" id="packetCount">Showing {{ packets|length }} packets</span>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source IP</th>
+                            <th>Destination IP</th>
+                            <th>Protocol</th>
+                            <th>Service</th>
+                            <th>Size</th>
+                            <th>Flag</th>
+                        </tr>
+                    </thead>
+                    <tbody id="packetTableBody">
+                        {% for packet in packets %}
+                        <tr>
+                            <td>{{ packet.time }}</td>
+                            <td>{{ packet.src_ip }}</td>
+                            <td>{{ packet.dst_ip }}</td>
+                            <td>{{ packet.protocol }}</td>
+                            <td>{{ packet.service }}</td>
+                            <td>{{ packet.size }}</td>
+                            <td>
+                                <span class="flag-badge {% if packet.flag == 'SYN_PACKET' or packet.flag == 'PORT_SCAN' %}critical{% elif packet.flag == 'BRUTE_FORCE' %}high{% elif packet.flag == 'LARGE_PACKET' %}medium{% elif packet.flag == 'WEB_TRAFFIC' %}web{% elif packet.flag == 'ENCRYPTED_TRAFFIC' %}encrypted{% elif packet.flag == 'DNS_QUERY' %}dns{% else %}normal{% endif %}">
+                                    {{ packet.flag }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Socket.IO connection
+        const socket = io();
+        
+        // Chart instances
+        let packetRateChart = null;
+        let protocolChart = null;
+        
+        // Initialize charts
+        document.addEventListener('DOMContentLoaded', function() {
+            // Packet Rate Chart
+            const ctx1 = document.getElementById('packetRateChart').getContext('2d');
+            packetRateChart = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Packets/sec',
+                        data: [],
+                        borderColor: '#58a6ff',
+                        backgroundColor: 'rgba(88, 166, 255, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#8b949e'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(45, 55, 72, 0.5)'
+                            },
+                            ticks: {
+                                color: '#8b949e'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(45, 55, 72, 0.5)'
+                            },
+                            ticks: {
+                                color: '#8b949e',
+                                maxTicksLimit: 10
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Protocol Chart
+            const ctx2 = document.getElementById('protocolChart').getContext('2d');
+            protocolChart = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['TCP', 'UDP', 'ICMP', 'Other'],
+                    datasets: [{
+                        data: [
+                            {{ stats.tcp }},
+                            {{ stats.udp }},
+                            {{ stats.icmp }},
+                            {{ stats.other }}
+                        ],
+                        backgroundColor: ['#58a6ff', '#7ee787', '#ffa657', '#8b949e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#8b949e',
+                                padding: 15
+                            }
+                        }
+                    }
+                }
+            });
+        });
+        
+        // Socket event listeners
+        socket.on('connect', function() {
+            console.log('✅ Connected to WebSocket');
+        });
+        
+        socket.on('stats_update', function(data) {
+            // Update stats
+            document.getElementById('totalPackets').textContent = data.packet_count;
+            document.getElementById('tcpCount').textContent = data.tcp_count;
+            document.getElementById('udpCount').textContent = data.udp_count;
+            document.getElementById('icmpCount').textContent = data.icmp_count;
+            document.getElementById('dnsCount').textContent = data.dns_count;
+            document.getElementById('httpCount').textContent = data.http_count;
+            document.getElementById('httpsCount').textContent = data.https_count;
+            document.getElementById('synCount').textContent = data.syn_count;
+        });
+        
+        socket.on('packet_update', function(data) {
+            // Update packet table
+            const tbody = document.getElementById('packetTableBody');
+            tbody.innerHTML = '';
+            
+            data.packets.forEach(function(packet) {
+                const tr = document.createElement('tr');
+                let flagClass = 'normal';
+                if (packet.flag === 'SYN_PACKET' || packet.flag === 'PORT_SCAN') flagClass = 'critical';
+                else if (packet.flag === 'BRUTE_FORCE') flagClass = 'high';
+                else if (packet.flag === 'LARGE_PACKET') flagClass = 'medium';
+                else if (packet.flag === 'WEB_TRAFFIC') flagClass = 'web';
+                else if (packet.flag === 'ENCRYPTED_TRAFFIC') flagClass = 'encrypted';
+                else if (packet.flag === 'DNS_QUERY') flagClass = 'dns';
+                
+                tr.innerHTML = `
+                    <td>${packet.time}</td>
+                    <td>${packet.src_ip}</td>
+                    <td>${packet.dst_ip}</td>
+                    <td>${packet.protocol}</td>
+                    <td>${packet.service}</td>
+                    <td>${packet.size}</td>
+                    <td><span class="flag-badge ${flagClass}">${packet.flag}</span></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            document.getElementById('packetCount').textContent = `Showing ${data.packets.length} packets`;
+        });
+        
+        socket.on('history_update', function(data) {
+            // Update packet rate chart
+            if (packetRateChart) {
+                packetRateChart.data.labels = data.timestamps;
+                packetRateChart.data.datasets[0].data = data.packet_rate;
+                packetRateChart.update();
+            }
+            
+            // Update protocol chart
+            if (protocolChart && data.protocol_distribution) {
+                protocolChart.data.datasets[0].data = [
+                    data.protocol_distribution.TCP || 0,
+                    data.protocol_distribution.UDP || 0,
+                    data.protocol_distribution.ICMP || 0,
+                    data.protocol_distribution.Other || 0
+                ];
+                protocolChart.update();
+            }
+        });
+        
+        socket.on('alert_update', function(data) {
+            // Update alerts bar
+            const alertList = document.getElementById('alertList');
+            alertList.innerHTML = '';
+            
+            if (data.alerts && data.alerts.length > 0) {
+                data.alerts.slice(0, 3).forEach(function(alert) {
+                    const badge = document.createElement('span');
+                    badge.className = `alert-badge ${alert.severity.toLowerCase()}`;
+                    badge.textContent = alert.severity;
+                    alertList.appendChild(badge);
+                    
+                    const message = document.createElement('span');
+                    message.className = 'alert-message';
+                    message.textContent = alert.message;
+                    alertList.appendChild(message);
+                });
+            } else {
+                alertList.innerHTML = '<span style="color: #238636;">✅ No active alerts</span>';
+            }
+        });
+        
+        socket.on('disconnect', function() {
+            console.log('❌ Disconnected from WebSocket');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Security Alerts - Phase 5</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #0d1117, #161b22);
+            padding: 15px 30px;
+            border-bottom: 1px solid #2d3748;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .navbar-brand {
+            font-size: 24px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        .navbar-brand span { color: #ff6b6b; }
+        .nav-links { display: flex; gap: 20px; }
+        .nav-links a {
+            color: #8b949e;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .nav-links a:hover { background: #1c2128; color: #58a6ff; }
+        .nav-links a.active { background: #1f6feb; color: white; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .header h1 { color: #58a6ff; font-size: 32px; }
+        .header .count { color: #8b949e; font-size: 14px; }
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filters select, .filters input {
+            padding: 10px 15px;
+            background: #0d1117;
+            border: 1px solid #2d3748;
+            color: #e0e0e0;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .filters button {
+            padding: 10px 25px;
+            background: #238636;
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .alert-grid { display: grid; gap: 15px; }
+        .alert-card {
+            background: #161b22;
+            border-radius: 10px;
+            padding: 20px;
+            border-left: 4px solid #8b949e;
+            transition: transform 0.2s;
+        }
+        .alert-card:hover { transform: translateX(5px); }
+        .alert-card.critical { border-left-color: #ff4444; background: linear-gradient(135deg, #2d1b1b, #161b22); }
+        .alert-card.high { border-left-color: #ff8800; background: linear-gradient(135deg, #2d241b, #161b22); }
+        .alert-card.medium { border-left-color: #ffcc00; background: linear-gradient(135deg, #2d2b1b, #161b22); }
+        .alert-card.low { border-left-color: #238636; }
+        .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .alert-type { font-weight: bold; font-size: 18px; color: #58a6ff; }
+        .alert-severity {
+            padding: 4px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .alert-severity.critical { background: #ff4444; color: white; }
+        .alert-severity.high { background: #ff8800; color: white; }
+        .alert-severity.medium { background: #ffcc00; color: #0d1117; }
+        .alert-severity.low { background: #238636; color: white; }
+        .alert-message { color: #e0e0e0; font-size: 16px; margin: 10px 0; }
+        .alert-details {
+            display: flex;
+            gap: 30px;
+            color: #8b949e;
+            font-size: 13px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            color: #8b949e;
+        }
+        .empty-state .icon { font-size: 64px; margin-bottom: 20px; }
+        .empty-state h2 { color: #58a6ff; margin-bottom: 10px; }
+        @media (max-width: 768px) {
+            .navbar { flex-direction: column; gap: 10px; }
+            .nav-links { flex-wrap: wrap; justify-content: center; }
+            .header { flex-direction: column; gap: 10px; text-align: center; }
+            .alert-header { flex-direction: column; gap: 10px; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🔍 Network <span>Analyzer</span></div>
+        <div class="nav-links">
+            <a href="/">Dashboard</a>
+            <a href="/packets">Packets</a>
+            <a href="/alerts" class="active">Alerts</a>
+            <a href="/analytics">Analytics</a>
+        </div>
+    </nav>
+    <div class="container">
+        <div class="header">
+            <h1>🚨 Security Alerts</h1>
+            <span class="count">{{ alerts|length }} alerts detected</span>
+        </div>
+        <div class="filters">
+            <select id="severityFilter" onchange="applyFilter()">
+                <option value="">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+            </select>
+            <button onclick="applyFilter()">Apply Filters</button>
+            <button onclick="clearFilters()" style="background: #444;">Clear</button>
+        </div>
+        <div class="alert-grid">
+            {% if alerts %}
+                {% for alert in alerts %}
+                <div class="alert-card {{ alert.severity|lower }}">
+                    <div class="alert-header">
+                        <span class="alert-type">{{ alert.type }}</span>
+                        <span class="alert-severity {{ alert.severity|lower }}">{{ alert.severity }}</span>
+                    </div>
+                    <div class="alert-message">{{ alert.message }}</div>
+                    <div class="alert-details">
+                        <span>🕐 {{ alert.timestamp }}</span>
+                        <span>📍 Source: {{ alert.source_ip }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <div class="icon">✅</div>
+                    <h2>No Alerts Detected</h2>
+                    <p>Your network traffic appears to be clean.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    <script>
+        function applyFilter() {
+            const severity = document.getElementById('severityFilter').value;
+            let url = '/alerts?';
+            if (severity) url += 'severity=' + encodeURIComponent(severity);
+            window.location.href = url;
+        }
+        function clearFilters() {
+            window.location.href = '/alerts';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Analytics - Phase 5</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, #0d1117, #161b22);
+            padding: 15px 30px;
+            border-bottom: 1px solid #2d3748;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .navbar-brand {
+            font-size: 24px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        
+        .navbar-brand span {
+            color: #ff6b6b;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .nav-links a {
+            color: #8b949e;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        
+        .nav-links a:hover {
+            background: #1c2128;
+            color: #58a6ff;
+        }
+        
+        .nav-links a.active {
+            background: #1f6feb;
+            color: white;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .page-title {
+            color: #58a6ff;
+            font-size: 32px;
+            margin-bottom: 30px;
+        }
+        
+        .stats-overview {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-box {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+            text-align: center;
+        }
+        
+        .stat-box .number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        
+        .stat-box .label {
+            color: #8b949e;
+            font-size: 12px;
+            margin-top: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .stat-box .number.critical { color: #ff4444; }
+        .stat-box .number.high { color: #ff8800; }
+        .stat-box .number.medium { color: #ffcc00; }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .chart-container {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+        }
+        
+        .chart-container h3 {
+            color: #8b949e;
+            font-size: 14px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .chart-wrapper {
+            position: relative;
+            height: 250px;
+        }
+        
+        .top-talkers {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+        }
+        
+        .top-talkers h3 {
+            color: #8b949e;
+            font-size: 14px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .talker-list {
+            display: grid;
+            gap: 10px;
+        }
+        
+        .talker-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 15px;
+            background: #0d1117;
+            border-radius: 5px;
+            border-left: 3px solid #58a6ff;
+        }
+        
+        .talker-item .ip {
+            color: #58a6ff;
+            font-weight: bold;
+        }
+        
+        .talker-item .count {
+            color: #8b949e;
+        }
+        
+        .talker-item .bar {
+            flex: 1;
+            margin: 0 15px;
+            height: 6px;
+            background: #2d3748;
+            border-radius: 3px;
+            overflow: hidden;
+            align-self: center;
+        }
+        
+        .talker-item .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #58a6ff, #1f6feb);
+            border-radius: 3px;
+            transition: width 0.5s;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .nav-links {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-overview {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            🔍 Network <span>Analyzer</span>
+        </div>
+        <div class="nav-links">
+            <a href="/">Dashboard</a>
+            <a href="/packets">Packets</a>
+            <a href="/alerts">Alerts</a>
+            <a href="/analytics" class="active">Analytics</a>
+        </div>
+    </nav>
+    
+    <div class="container">
+        <h1 class="page-title">📊 Analytics & Statistics</h1>
+        
+        <div class="stats-overview">
+            <div class="stat-box">
+                <div class="number">{{ stats.packet_count }}</div>
+                <div class="label">Total Packets</div>
+            </div>
+            <div class="stat-box">
+                <div class="number">{{ alert_stats.total }}</div>
+                <div class="label">Total Alerts</div>
+            </div>
+            <div class="stat-box">
+                <div class="number critical">{{ alert_stats.critical }}</div>
+                <div class="label">Critical Alerts</div>
+            </div>
+            <div class="stat-box">
+                <div class="number high">{{ alert_stats.high }}</div>
+                <div class="label">High Severity</div>
+            </div>
+            <div class="stat-box">
+                <div class="number medium">{{ alert_stats.medium }}</div>
+                <div class="label">Medium Severity</div>
+            </div>
+        </div>
+        
+        <div class="charts-grid">
+            <div class="chart-container">
+                <h3>📡 Protocol Distribution</h3>
+                <div class="chart-wrapper">
+                    <canvas id="protocolChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-container">
+                <h3>🌐 Service Distribution</h3>
+                <div class="chart-wrapper">
+                    <canvas id="serviceChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="top-talkers">
+            <h3>🏆 Top Talkers</h3>
+            <div class="talker-list">
+                {% if top_talkers %}
+                    {% set max_count = top_talkers[0][1] if top_talkers else 1 %}
+                    {% for ip, count in top_talkers[:10] %}
+                    <div class="talker-item">
+                        <span class="ip">{{ ip }}</span>
+                        <div class="bar">
+                            <div class="bar-fill" style="width: {{ (count / max_count * 100)|int if max_count > 0 else 0 }}%"></div>
+                        </div>
+                        <span class="count">{{ count }} packets</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="text-align: center; padding: 20px; color: #8b949e;">
+                        No data available yet
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Protocol Chart
+            const ctx1 = document.getElementById('protocolChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['TCP', 'UDP', 'ICMP', 'Other'],
+                    datasets: [{
+                        data: [
+                            {{ protocol_dist.TCP or 0 }},
+                            {{ protocol_dist.UDP or 0 }},
+                            {{ protocol_dist.ICMP or 0 }},
+                            {{ protocol_dist.Other or 0 }}
+                        ],
+                        backgroundColor: ['#58a6ff', '#7ee787', '#ffa657', '#8b949e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#8b949e',
+                                padding: 15
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Service Chart
+            const ctx2 = document.getElementById('serviceChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: ['HTTP', 'HTTPS', 'DNS'],
+                    datasets: [{
+                        label: 'Packets',
+                        data: [
+                            {{ service_dist.HTTP or 0 }},
+                            {{ service_dist.HTTPS or 0 }},
+                            {{ service_dist.DNS or 0 }}
+                        ],
+                        backgroundColor: ['#3fb950', '#8b5cf6', '#f0883e'],
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(45, 55, 72, 0.5)'
+                            },
+                            ticks: {
+                                color: '#8b949e'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#8b949e'
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

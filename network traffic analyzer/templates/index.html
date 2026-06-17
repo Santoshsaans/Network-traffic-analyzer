@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Network Traffic Dashboard - Phase 4</title>
+    <meta http-equiv="refresh" content="5">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #0a0e17;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #1a1f2e, #0d1117);
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+        }
+        h1 {
+            color: #58a6ff;
+            font-size: 28px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #161b22;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #2d3748;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #58a6ff;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #8b949e;
+            margin-top: 5px;
+        }
+        .alerts-bar {
+            background: #2d1b1b;
+            border-left: 4px solid #ff4444;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .alert-item {
+            padding: 5px 0;
+            color: #ff6b6b;
+            font-size: 14px;
+        }
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .filters input, .filters select {
+            padding: 8px 12px;
+            background: #0d1117;
+            border: 1px solid #2d3748;
+            color: #e0e0e0;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .filters button {
+            padding: 8px 20px;
+            background: #238636;
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .table-container {
+            background: #161b22;
+            border-radius: 10px;
+            border: 1px solid #2d3748;
+            overflow-x: auto;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th {
+            background: #0d1117;
+            padding: 12px 10px;
+            text-align: left;
+            color: #8b949e;
+            border-bottom: 2px solid #2d3748;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #1c2128;
+        }
+        tr:hover {
+            background: #1c2128;
+        }
+        .flag {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .flag-critical { background: #ff4444; color: white; }
+        .flag-high { background: #ff8800; color: white; }
+        .flag-medium { background: #ffcc00; color: #0d1117; }
+        .flag-normal { background: #238636; color: white; }
+        .flag-web { background: #1f6feb; color: white; }
+        .flag-encrypted { background: #8b5cf6; color: white; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔍 Network Traffic Dashboard</h1>
+        <div>
+            <span style="color: #8b949e;">Packets: </span>
+            <span style="color: #58a6ff; font-weight: bold;">{{ stats.total }}</span>
+        </div>
+    </div>
+
+    <!-- Alerts Section -->
+    {% if alerts %}
+    <div class="alerts-bar">
+        <strong style="color: #ff4444;">🚨 Recent Alerts</strong>
+        {% for alert in alerts[-5:] %}
+        <div class="alert-item">
+            [{{ alert.severity }}] {{ alert.message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Statistics -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.tcp }}</div>
+            <div class="stat-label">TCP</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.udp }}</div>
+            <div class="stat-label">UDP</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.icmp }}</div>
+            <div class="stat-label">ICMP</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.dns }}</div>
+            <div class="stat-label">DNS</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.http }}</div>
+            <div class="stat-label">HTTP</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.https }}</div>
+            <div class="stat-label">HTTPS</div>
+        </div>
+        <div class="stat-card" style="border-color: #ff4444;">
+            <div class="stat-number" style="color: #ff4444;">{{ stats.syn }}</div>
+            <div class="stat-label">SYN Packets</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters">
+        <input type="text" id="ipFilter" placeholder="Filter by IP..." value="{{ ip_filter }}">
+        <select id="protocolFilter">
+            <option value="">All Protocols</option>
+            <option value="TCP" {% if protocol_filter == 'TCP' %}selected{% endif %}>TCP</option>
+            <option value="UDP" {% if protocol_filter == 'UDP' %}selected{% endif %}>UDP</option>
+            <option value="ICMP" {% if protocol_filter == 'ICMP' %}selected{% endif %}>ICMP</option>
+        </select>
+        <select id="serviceFilter">
+            <option value="">All Services</option>
+            <option value="HTTP" {% if service_filter == 'HTTP' %}selected{% endif %}>HTTP</option>
+            <option value="HTTPS" {% if service_filter == 'HTTPS' %}selected{% endif %}>HTTPS</option>
+            <option value="DNS" {% if service_filter == 'DNS' %}selected{% endif %}>DNS</option>
+        </select>
+        <button onclick="applyFilters()">Apply Filters</button>
+        <button onclick="clearFilters()" style="background: #444;">Clear</button>
+    </div>
+
+    <!-- Packet Table -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Source IP</th>
+                    <th>Destination IP</th>
+                    <th>Protocol</th>
+                    <th>Source Port</th>
+                    <th>Destination Port</th>
+                    <th>Service</th>
+                    <th>DNS Domain</th>
+                    <th>Size</th>
+                    <th>Flag</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for packet in packets %}
+                <tr>
+                    <td>{{ packet.time }}</td>
+                    <td>{{ packet.src_ip }}</td>
+                    <td>{{ packet.dst_ip }}</td>
+                    <td>{{ packet.protocol }}</td>
+                    <td>{{ packet.src_port }}</td>
+                    <td>{{ packet.dst_port }}</td>
+                    <td>{{ packet.service }}</td>
+                    <td>{{ packet.dns_domain if packet.dns_domain else '-' }}</td>
+                    <td>{{ packet.size }}</td>
+                    <td>
+                        {% if packet.flag == 'SYN_PACKET' or packet.flag == 'PORT_SCAN' %}
+                        <span class="flag flag-critical">{{ packet.flag }}</span>
+                        {% elif packet.flag == 'BRUTE_FORCE' %}
+                        <span class="flag flag-high">{{ packet.flag }}</span>
+                        {% elif packet.flag == 'LARGE_PACKET' %}
+                        <span class="flag flag-medium">{{ packet.flag }}</span>
+                        {% elif packet.flag == 'WEB_TRAFFIC' %}
+                        <span class="flag flag-web">{{ packet.flag }}</span>
+                        {% elif packet.flag == 'ENCRYPTED_TRAFFIC' %}
+                        <span class="flag flag-encrypted">{{ packet.flag }}</span>
+                        {% else %}
+                        <span class="flag flag-normal">{{ packet.flag }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div style="margin-top: 20px; text-align: center; color: #8b949e; font-size: 12px;">
+        Showing {{ packets|length }} packets | Auto-refresh every 5 seconds
+    </div>
+
+    <script>
+        function applyFilters() {
+            const ip = document.getElementById('ipFilter').value;
+            const protocol = document.getElementById('protocolFilter').value;
+            const service = document.getElementById('serviceFilter').value;
+            let url = '/?';
+            if (ip) url += 'ip=' + encodeURIComponent(ip) + '&';
+            if (protocol) url += 'protocol=' + encodeURIComponent(protocol) + '&';
+            if (service) url += 'service=' + encodeURIComponent(service);
+            window.location.href = url;
+        }
+
+        function clearFilters() {
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
